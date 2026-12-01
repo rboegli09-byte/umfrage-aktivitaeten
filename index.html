@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Umfrage Spiele-Aktivitäten</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Umfrage: Spiele-Aktivitäten</h1>
+  <p class="sub">Bitte ausfüllen und unten unterschreiben.</p>
+
+  <form id="form" novalidate>
+    <div class="card">
+      <h2>Deine Angaben</h2>
+      <label class="field">Name <input type="text" id="name" autocomplete="family-name" required></label>
+      <label class="field">Vorname <input type="text" id="vorname" autocomplete="given-name" required></label>
+    </div>
+
+    <div class="card">
+      <h2>Bei welchen Aktivitäten willst du dabei sein? (1–2 Antworten)</h2>
+      <p class="hint">Wähle bei 1 bis 2 Aktivitäten «Ja» und gib an, ob du das Spiel / Material mitnehmen kannst.</p>
+      <table class="act">
+        <thead><tr><th>Aktivität</th><th>Dabei sein?</th><th>Kann ich mitnehmen?</th></tr></thead>
+        <tbody id="acts"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Unterschrift</h2>
+      <p class="hint">Mit meiner Unterschrift bestätige ich, dass ich die oben angegebenen Sachen wirklich mitnehmen kann.</p>
+      <div class="sigwrap"><canvas id="sig"></canvas></div>
+      <div class="row"><button type="button" class="ghost" id="clear">Unterschrift löschen</button></div>
+    </div>
+
+    <button type="submit" id="send">Absenden</button>
+    <div class="msg" id="msg"></div>
+  </form>
+</main>
+<footer><a href="admin.html">Admin</a></footer>
+
+<script src="config.js"></script>
+<script>
+const tbody = document.getElementById("acts");
+ACTIVITIES.forEach((a, i) => {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td>${a}</td>
+    <td><label><input type="radio" name="d${i}" value="ja"> Ja</label>
+        <label><input type="radio" name="d${i}" value="nein" checked> Nein</label></td>
+    <td class="take off"><label><input type="radio" name="m${i}" value="ja"> Ja</label>
+        <label><input type="radio" name="m${i}" value="nein"> Nein</label></td>`;
+  tbody.appendChild(tr);
+});
+
+tbody.addEventListener("change", e => {
+  if (!e.target.name.startsWith("d")) return;
+  const i = e.target.name.slice(1);
+  const on = e.target.value === "ja";
+  const tr = e.target.closest("tr");
+  tr.classList.toggle("on", on);
+  tr.querySelector(".take").classList.toggle("off", !on);
+  if (!on) tr.querySelectorAll(`[name=m${i}]`).forEach(r => r.checked = false);
+});
+
+// --- Unterschrift (Canvas) ---
+const cv = document.getElementById("sig"), ctx = cv.getContext("2d");
+let drawing = false, signed = false;
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const img = signed ? cv.toDataURL() : null;
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  ctx.scale(dpr, dpr); ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.strokeStyle = "#111";
+  if (img) { const im = new Image(); im.onload = () => ctx.drawImage(im, 0, 0, r.width, r.height); im.src = img; }
+}
+resize(); window.addEventListener("resize", resize);
+const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+cv.addEventListener("pointerdown", e => { drawing = true; cv.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...pos(e)); });
+cv.addEventListener("pointermove", e => { if (!drawing) return; ctx.lineTo(...pos(e)); ctx.stroke(); signed = true; });
+cv.addEventListener("pointerup", () => drawing = false);
+document.getElementById("clear").onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); signed = false; };
+
+// Unterschrift verkleinert als PNG (hält die Datenmenge klein)
+function sigData() {
+  const c = document.createElement("canvas"); c.width = 300; c.height = 90;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 300, 90);
+  x.drawImage(cv, 0, 0, 300, 90); return c.toDataURL("image/png");
+}
+
+// --- Absenden ---
+const msg = document.getElementById("msg");
+const show = (t, ok) => { msg.textContent = t; msg.className = "msg " + (ok ? "ok" : "err"); };
+
+document.getElementById("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = document.getElementById("name").value.trim();
+  const vorname = document.getElementById("vorname").value.trim();
+  if (!name || !vorname) return show("Bitte Name und Vorname ausfüllen.");
+
+  const answers = {};
+  let count = 0, missing = [];
+  ACTIVITIES.forEach((a, i) => {
+    const d = document.querySelector(`[name=d${i}]:checked`).value === "ja";
+    const m = document.querySelector(`[name=m${i}]:checked`);
+    if (d) { count++; if (!m) missing.push(a); }
+    answers[a] = { dabei: d, mitnehmen: d && m ? m.value === "ja" : null };
+  });
+  if (count < 1 || count > 2) return show("Bitte bei 1 bis 2 Aktivitäten «Ja» wählen (aktuell: " + count + ").");
+  if (missing.length) return show("Bitte angeben, ob du mitnehmen kannst: " + missing.join(", "));
+  if (!signed) return show("Bitte unterschreiben.");
+  if (API_URL.startsWith("HIER")) return show("Backend ist noch nicht eingerichtet (API_URL in config.js fehlt).");
+
+  const btn = document.getElementById("send"); btn.disabled = true; show("Wird gesendet …", true);
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ name, vorname, answers, signature: sigData() })
+    });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || "Unbekannter Fehler");
+    document.getElementById("form").innerHTML = '<div class="card"><h2>Danke, ' + vorname.replace(/</g, "&lt;") + '!</h2><p>Deine Antwort wurde gespeichert.</p></div>';
+  } catch (err) {
+    show("Senden fehlgeschlagen: " + err.message); btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

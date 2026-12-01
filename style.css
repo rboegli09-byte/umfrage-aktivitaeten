@@ -1,0 +1,53 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0; font-family: Calibri, "Segoe UI", Arial, sans-serif;
+  background: #f5f3ee; color: #222; line-height: 1.45;
+}
+main { max-width: 820px; margin: 0 auto; padding: 24px 16px 60px; }
+main.wide { max-width: 1300px; }
+h1 { margin: 0 0 4px; font-size: 1.9rem; }
+.sub { color: #666; margin: 0 0 20px; }
+.card {
+  background: #fff; border: 1px solid #e2ddd2; border-radius: 10px;
+  padding: 18px 20px; margin-bottom: 18px;
+}
+.card h2 { margin: 0 0 12px; font-size: 1.2rem; }
+label.field { display: block; margin-bottom: 12px; font-weight: 600; }
+input[type=text], input[type=password] {
+  display: block; width: 100%; margin-top: 4px; padding: 9px 10px;
+  font: inherit; border: 1px solid #ccc4b5; border-radius: 6px;
+}
+.hint { color: #777; font-size: .92rem; margin: -4px 0 12px; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #eee; vertical-align: middle; }
+th { font-size: .9rem; color: #555; }
+.act td:first-child { font-weight: 600; }
+.act label { margin-right: 12px; white-space: nowrap; cursor: pointer; }
+.act tr.on { background: #f0f7ea; }
+.act .take.off { opacity: .35; pointer-events: none; }
+
+.sigwrap { border: 2px dashed #b9b09e; border-radius: 8px; background: #fffdf8; }
+canvas#sig { display: block; width: 100%; height: 180px; touch-action: none; cursor: crosshair; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+
+button {
+  font: inherit; padding: 10px 18px; border-radius: 6px; cursor: pointer;
+  border: 1px solid #2f6b3a; background: #2f6b3a; color: #fff; font-weight: 600;
+}
+button.ghost { background: #fff; color: #2f6b3a; }
+button:disabled { opacity: .5; cursor: wait; }
+.msg { padding: 10px 12px; border-radius: 6px; margin-top: 12px; display: none; }
+.msg.err { display: block; background: #fdecea; color: #8a1c13; }
+.msg.ok { display: block; background: #eaf5e6; color: #24572d; }
+.data td img { height: 40px; background: #fff; border: 1px solid #ddd; }
+.data td, .data th { font-size: .9rem; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+footer { text-align: center; color: #999; font-size: .85rem; }
+footer a { color: #999; }
+
+@media (max-width: 560px) {
+  .act thead { display: none; }
+  .act tr { display: block; padding: 8px 0; border-bottom: 1px solid #eee; }
+  .act td { display: block; border: 0; padding: 3px 0; }
+}

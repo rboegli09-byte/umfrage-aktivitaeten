@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin – Umfrage</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wide">
+  <h1>Admin – Auswertung</h1>
+  <p class="sub"><a href="index.html">← zur Umfrage</a></p>
+
+  <div class="card" id="login">
+    <h2>Anmelden</h2>
+    <label class="field">Passwort <input type="password" id="pw"></label>
+    <button id="go">Anzeigen</button>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div id="out" style="display:none">
+    <div class="card">
+      <div class="row" style="margin-top:0">
+        <strong id="count"></strong>
+        <label>Sortieren:
+          <select id="sort">
+            <option value="date-desc">Datum (neueste zuerst)</option>
+            <option value="date-asc">Datum (älteste zuerst)</option>
+            <option value="name">Name A–Z</option>
+          </select>
+        </label>
+        <button id="csv">Excel-Export (CSV)</button>
+        <button class="ghost" id="reload">Aktualisieren</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Übersicht pro Aktivität</h2>
+      <div class="scroll"><table class="data" id="sum"></table></div>
+    </div>
+    <div class="card">
+      <h2>Alle Antworten</h2>
+      <div class="scroll"><table class="data" id="tbl"></table></div>
+    </div>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script>
+let rows = [];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = iso => { const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleString("de-CH"); };
+const label = v => v === "dabei+mitnehmen" ? "Dabei, nimmt mit" : v === "dabei" ? "Dabei, nimmt nicht mit" : "–";
+
+async function load() {
+  const msg = $("msg"); msg.className = "msg";
+  try {
+    const res = await fetch(API_URL + "?pw=" + encodeURIComponent($("pw").value));
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error);
+    rows = out.rows; sessionStorage.setItem("pw", $("pw").value);
+    $("login").style.display = "none"; $("out").style.display = "block"; render();
+  } catch (e) { msg.textContent = "Fehler: " + e.message; msg.className = "msg err"; }
+}
+
+function sorted() {
+  const s = $("sort").value, r = [...rows];
+  if (s === "name") r.sort((a, b) => (a.Name + a.Vorname).localeCompare(b.Name + b.Vorname, "de"));
+  else r.sort((a, b) => s === "date-asc" ? a.Datum.localeCompare(b.Datum) : b.Datum.localeCompare(a.Datum));
+  return r;
+}
+
+function render() {
+  $("count").textContent = rows.length + " Antworten";
+  const r = sorted();
+  let h = "<tr><th>Datum</th><th>Name</th><th>Vorname</th><th>Aktivitäten</th>" +
+    ACTIVITIES.map(a => `<th>${esc(a)}</th>`).join("") + "<th>Unterschrift</th></tr>";
+  r.forEach(x => {
+    const chosen = ACTIVITIES.filter(a => x[a]).map(a => a + (x[a] === "dabei+mitnehmen" ? " (nimmt mit)" : "")).join(", ");
+    h += `<tr><td>${esc(fmt(x.Datum))}</td><td>${esc(x.Name)}</td><td>${esc(x.Vorname)}</td><td>${esc(chosen)}</td>` +
+      ACTIVITIES.map(a => `<td>${esc(label(x[a]))}</td>`).join("") +
+      `<td>${x.Unterschrift && x.Unterschrift.startsWith("data:image/png") ? `<img src="${esc(x.Unterschrift)}" alt="Unterschrift">` : "–"}</td></tr>`;
+  });
+  $("tbl").innerHTML = h;
+
+  let s = "<tr><th>Aktivität</th><th>Dabei</th><th>Nimmt mit</th><th>Wer</th></tr>";
+  ACTIVITIES.forEach(a => {
+    const p = rows.filter(x => x[a]);
+    const m = p.filter(x => x[a] === "dabei+mitnehmen");
+    s += `<tr><td>${esc(a)}</td><td>${p.length}</td><td>${m.length}</td><td>${esc(p.map(x => x.Vorname + " " + x.Name + (x[a] === "dabei+mitnehmen" ? " *" : "")).join(", "))}</td></tr>`;
+  });
+  $("sum").innerHTML = s + '<tr><td colspan="4" style="color:#888">* = nimmt mit</td></tr>';
+}
+
+function csv() {
+  const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const head = ["Datum", "Name", "Vorname", ...ACTIVITIES, "Unterschrieben"];
+  const lines = [head.map(q).join(";")];
+  sorted().forEach(x => lines.push([
+    fmt(x.Datum), x.Name, x.Vorname,
+    ...ACTIVITIES.map(a => x[a] === "dabei+mitnehmen" ? "Dabei + nimmt mit" : x[a] === "dabei" ? "Dabei" : ""),
+    x.Unterschrift ? "Ja" : "Nein"
+  ].map(q).join(";")));
+  // BOM, damit Excel Umlaute korrekt liest; Semikolon = Schweizer/Deutsches Excel
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "umfrage-" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.click();
+}
+
+$("go").onclick = load;
+$("pw").addEventListener("keydown", e => { if (e.key === "Enter") load(); });
+$("sort").onchange = render;
+$("csv").onclick = csv;
+$("reload").onclick = load;
+if (sessionStorage.getItem("pw")) { $("pw").value = sessionStorage.getItem("pw"); load(); }
+</script>
+</body>
+</html>
