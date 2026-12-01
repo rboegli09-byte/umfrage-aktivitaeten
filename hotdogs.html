@@ -14,6 +14,7 @@
   #result { margin-top: 12px; padding: 22px 16px; border-radius: 10px; text-align: center; font-size: 1.3rem; display: none; }
   #result.ok { display: block; background: #2e9a46; color: #fff; }
   #result.no { display: block; background: #c0392b; color: #fff; }
+  #result.wait { display: block; background: #f0b429; color: #222; }
   #result b { display: block; font-size: 1.9rem; margin-bottom: 4px; }
   .list input[type=number] { width: 60px; padding: 6px; font: inherit; border: 1px solid #ccc4b5; border-radius: 6px; }
   .list input[type=text] { margin: 0; padding: 6px; }
@@ -60,7 +61,7 @@
       <video id="video" playsinline muted></video>
       <div class="row">
         <button id="camBtn">Kamera starten</button>
-        <span class="hint" style="margin:0">Jeder Scan bucht 1 Hotdog ab.</span>
+        <span class="hint" style="margin:0">Jeder Scan bucht 1 Hotdog ab (pro Person höchstens alle 15 s).</span>
       </div>
       <div id="result"></div>
       <div class="row">
@@ -191,7 +192,7 @@ function tick() {
     cv.width = video.videoWidth; cv.height = video.videoHeight;
     cx.drawImage(video, 0, 0);
     const code = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: "dontInvert" });
-    // gleichen Code nicht doppelt abbuchen (4 s Sperre)
+    // gleichen Code nicht dauernd neu senden; die echte 15-s-Sperre prüft die Datenbank
     if (code && code.data && !(code.data === lastCode && Date.now() - lastTime < 4000)) {
       lastCode = code.data; lastTime = Date.now(); scan(code.data);
     }
@@ -209,6 +210,9 @@ async function scan(token) {
       r.className = "ok";
       r.innerHTML = `${who}✔ 1 Hotdog abgebucht${out.sorten ? " (" + esc(out.sorten) + ")" : ""}<br>Noch ${out.rest} übrig`;
       navigator.vibrate && navigator.vibrate(120);
+    } else if (out.sperre) {
+      r.className = "wait";
+      r.innerHTML = `${who}⏳ Wurde gerade erst abgebucht – nichts abgezogen<br>Nächster Scan in ${out.warten} s möglich (noch ${out.rest} übrig)`;
     } else {
       r.className = "no";
       r.innerHTML = `${who}✖ ${esc(out.grund)}${out.erlaubt != null ? "<br>(" + out.erlaubt + " von " + out.erlaubt + " bezogen)" : ""}`;
