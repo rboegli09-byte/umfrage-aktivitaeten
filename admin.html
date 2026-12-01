@@ -74,42 +74,57 @@ function sorted() {
   return r;
 }
 
+// Nur die gewählten Aktivitäten einer Person: [{a, mit}]
+const chosenOf = x => ACTIVITIES.filter(a => x[a]).map(a => ({ a, mit: x[a] === "dabei+mitnehmen" }));
+const GERAETE = ["PlayStation", "Xbox", "Switch", "Controller"];
+
 function render() {
   $("count").textContent = rows.length + " Antworten";
   const r = sorted();
-  let h = "<tr><th>Datum</th><th>Name</th><th>Vorname</th><th>Aktivitäten</th>" +
-    "<th>Pingpong-Schläger</th><th>Geräte</th>" +
-    ACTIVITIES.map(a => `<th>${esc(a)}</th>`).join("") + "<th>Unterschrift</th></tr>";
+
+  let h = "<tr><th>Datum</th><th>Name</th><th>Vorname</th><th>Aktivität</th><th>Nimmt mit</th><th>Bringt mit</th><th>Unterschrift</th></tr>";
   r.forEach(x => {
-    const chosen = ACTIVITIES.filter(a => x[a]).map(a => a + (x[a] === "dabei+mitnehmen" ? " (nimmt mit)" : "")).join(", ");
-    h += `<tr><td>${esc(fmt(x.Datum))}</td><td>${esc(x.Name)}</td><td>${esc(x.Vorname)}</td><td>${esc(chosen)}</td><td>${esc(x.Pingpong)}</td><td>${esc(x.Geraete)}</td>` +
-      ACTIVITIES.map(a => `<td>${esc(label(x[a]))}</td>`).join("") +
+    const ch = chosenOf(x);
+    const bringt = [x.Pingpong === "Ja" ? "Pingpong-Schläger" : "", x.Geraete].filter(Boolean).join(", ");
+    h += `<tr><td>${esc(fmt(x.Datum))}</td><td>${esc(x.Name)}</td><td>${esc(x.Vorname)}</td>` +
+      `<td>${ch.map(c => esc(c.a)).join("<br>")}</td>` +
+      `<td>${ch.map(c => c.mit ? "Ja" : "Nein").join("<br>")}</td>` +
+      `<td>${esc(bringt) || "–"}</td>` +
       `<td>${x.Unterschrift && x.Unterschrift.startsWith("data:image/png") ? `<img src="${esc(x.Unterschrift)}" alt="Unterschrift">` : "–"}</td></tr>`;
   });
   $("tbl").innerHTML = h;
 
+  // Übersicht: nur Aktivitäten/Sachen, bei denen jemand mitmacht
+  if (!rows.length) { $("sum").innerHTML = "<tr><td>Noch keine Antworten.</td></tr>"; return; }
   let s = "<tr><th>Aktivität</th><th>Dabei</th><th>Nimmt mit</th><th>Wer</th></tr>";
   ACTIVITIES.forEach(a => {
     const p = rows.filter(x => x[a]);
+    if (!p.length) return;
     const m = p.filter(x => x[a] === "dabei+mitnehmen");
     s += `<tr><td>${esc(a)}</td><td>${p.length}</td><td>${m.length}</td><td>${esc(p.map(x => x.Vorname + " " + x.Name + (x[a] === "dabei+mitnehmen" ? " *" : "")).join(", "))}</td></tr>`;
   });
-  const bring = (lbl, test) => { const p = rows.filter(test);
-    s += `<tr><td><em>${esc(lbl)}</em></td><td></td><td>${p.length}</td><td>${esc(p.map(x => x.Vorname + " " + x.Name).join(", "))}</td></tr>`; };
-  bring("Pingpong-Schläger", x => x.Pingpong === "Ja");
-  ["PlayStation", "Xbox", "Switch", "Controller"].forEach(g => bring(g, x => x.Geraete.split(", ").includes(g)));
-  $("sum").innerHTML = s + '<tr><td colspan="4" style="color:#888">* = nimmt mit</td></tr>';
+  s += '<tr><td colspan="4" style="color:#888">* = nimmt mit</td></tr>';
+
+  const bring = (lbl, test) => { const p = rows.filter(test); if (!p.length) return "";
+    return `<tr><td>${esc(lbl)}</td><td>${p.length}</td><td colspan="2">${esc(p.map(x => x.Vorname + " " + x.Name).join(", "))}</td></tr>`; };
+  const b = bring("Pingpong-Schläger", x => x.Pingpong === "Ja") + GERAETE.map(g => bring(g, x => x.Geraete.split(", ").includes(g))).join("");
+  if (b) s += '<tr><th colspan="4" style="padding-top:18px">Wer bringt was mit</th></tr>' + b;
+  $("sum").innerHTML = s;
 }
 
 function csv() {
   const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const head = ["Datum", "Name", "Vorname", "Pingpong-Schläger", "Geräte", ...ACTIVITIES, "Unterschrieben"];
+  const head = ["Datum", "Name", "Vorname", "Aktivität 1", "Nimmt mit 1", "Aktivität 2", "Nimmt mit 2", "Pingpong-Schläger", "Geräte", "Unterschrieben"];
   const lines = [head.map(q).join(";")];
-  sorted().forEach(x => lines.push([
-    fmt(x.Datum), x.Name, x.Vorname, x.Pingpong, x.Geraete,
-    ...ACTIVITIES.map(a => x[a] === "dabei+mitnehmen" ? "Dabei + nimmt mit" : x[a] === "dabei" ? "Dabei" : ""),
-    x.Unterschrift ? "Ja" : "Nein"
-  ].map(q).join(";")));
+  sorted().forEach(x => {
+    const ch = chosenOf(x), c1 = ch[0] || {}, c2 = ch[1] || {};
+    lines.push([
+      fmt(x.Datum), x.Name, x.Vorname,
+      c1.a || "", c1.a ? (c1.mit ? "Ja" : "Nein") : "",
+      c2.a || "", c2.a ? (c2.mit ? "Ja" : "Nein") : "",
+      x.Pingpong, x.Geraete, x.Unterschrift ? "Ja" : "Nein"
+    ].map(q).join(";"));
+  });
   // BOM, damit Excel Umlaute korrekt liest; Semikolon = Schweizer/Deutsches Excel
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
