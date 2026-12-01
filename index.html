@@ -28,6 +28,22 @@
     </div>
 
     <div class="card">
+      <h2>Zusätzliche Fragen</h2>
+      <p class="field" style="margin-bottom:6px">Ich kann Pingpong-Schläger mitbringen</p>
+      <div class="act" style="margin-bottom:16px">
+        <label><input type="radio" name="pingpong" value="ja"> Ja</label>
+        <label><input type="radio" name="pingpong" value="nein"> Nein</label>
+      </div>
+      <p class="field" style="margin-bottom:6px">Ich kann folgende Geräte mitbringen (mehrere möglich, leer lassen wenn nichts)</p>
+      <div class="act" id="geraete">
+        <label><input type="checkbox" value="PlayStation"> PlayStation</label>
+        <label><input type="checkbox" value="Xbox"> Xbox</label>
+        <label><input type="checkbox" value="Switch"> Switch</label>
+        <label><input type="checkbox" value="Controller"> Controller</label>
+      </div>
+    </div>
+
+    <div class="card">
       <h2>Unterschrift</h2>
       <p class="hint">Mit meiner Unterschrift bestätige ich, dass ich die oben angegebenen Sachen wirklich mitnehmen kann.</p>
       <div class="sigwrap"><canvas id="sig"></canvas></div>
@@ -111,11 +127,15 @@ document.getElementById("form").addEventListener("submit", async e => {
   const count = Object.keys(answers).length + missing.length;
   if (count < 1 || count > 2) return show("Bitte bei 1 bis 2 Aktivitäten «Ja» wählen (aktuell: " + count + ").");
   if (missing.length) return show("Bitte angeben, ob du mitnehmen kannst: " + missing.join(", "));
+  const pp = document.querySelector("[name=pingpong]:checked");
+  if (!pp) return show("Bitte angeben, ob du Pingpong-Schläger mitbringen kannst.");
+  const geraete = [...document.querySelectorAll("#geraete input:checked")].map(c => c.value);
   if (!signed) return show("Bitte unterschreiben.");
 
   const btn = document.getElementById("send"); btn.disabled = true; show("Wird gesendet …", true);
   try {
-    await rpc("submit_antwort", { p_name: name, p_vorname: vorname, p_aktivitaeten: answers, p_unterschrift: sigData() });
+    await rpc("submit_antwort", { p_name: name, p_vorname: vorname, p_aktivitaeten: answers, p_unterschrift: sigData(),
+      p_zusatz: { pingpong: pp.value === "ja", geraete } });
     document.getElementById("form").innerHTML = '<div class="card"><h2>Danke, ' + vorname.replace(/</g, "&lt;") + '!</h2><p>Deine Antwort wurde gespeichert.</p></div>';
   } catch (err) {
     show("Senden fehlgeschlagen: " + err.message); btn.disabled = false;

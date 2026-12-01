@@ -58,7 +58,9 @@ async function load() {
   try {
     const data = await rpc("admin_antworten", { p_pw: $("pw").value });
     rows = data.map(r => Object.assign(
-      { Datum: r.created_at, Name: r.name, Vorname: r.vorname, Unterschrift: r.unterschrift },
+      { Datum: r.created_at, Name: r.name, Vorname: r.vorname, Unterschrift: r.unterschrift,
+        Pingpong: r.zusatz && r.zusatz.pingpong === true ? "Ja" : r.zusatz && r.zusatz.pingpong === false ? "Nein" : "",
+        Geraete: (r.zusatz && r.zusatz.geraete || []).join(", ") },
       r.aktivitaeten));
     sessionStorage.setItem("pw", $("pw").value);
     $("login").style.display = "none"; $("out").style.display = "block"; render();
@@ -76,10 +78,11 @@ function render() {
   $("count").textContent = rows.length + " Antworten";
   const r = sorted();
   let h = "<tr><th>Datum</th><th>Name</th><th>Vorname</th><th>Aktivitäten</th>" +
+    "<th>Pingpong-Schläger</th><th>Geräte</th>" +
     ACTIVITIES.map(a => `<th>${esc(a)}</th>`).join("") + "<th>Unterschrift</th></tr>";
   r.forEach(x => {
     const chosen = ACTIVITIES.filter(a => x[a]).map(a => a + (x[a] === "dabei+mitnehmen" ? " (nimmt mit)" : "")).join(", ");
-    h += `<tr><td>${esc(fmt(x.Datum))}</td><td>${esc(x.Name)}</td><td>${esc(x.Vorname)}</td><td>${esc(chosen)}</td>` +
+    h += `<tr><td>${esc(fmt(x.Datum))}</td><td>${esc(x.Name)}</td><td>${esc(x.Vorname)}</td><td>${esc(chosen)}</td><td>${esc(x.Pingpong)}</td><td>${esc(x.Geraete)}</td>` +
       ACTIVITIES.map(a => `<td>${esc(label(x[a]))}</td>`).join("") +
       `<td>${x.Unterschrift && x.Unterschrift.startsWith("data:image/png") ? `<img src="${esc(x.Unterschrift)}" alt="Unterschrift">` : "–"}</td></tr>`;
   });
@@ -91,15 +94,19 @@ function render() {
     const m = p.filter(x => x[a] === "dabei+mitnehmen");
     s += `<tr><td>${esc(a)}</td><td>${p.length}</td><td>${m.length}</td><td>${esc(p.map(x => x.Vorname + " " + x.Name + (x[a] === "dabei+mitnehmen" ? " *" : "")).join(", "))}</td></tr>`;
   });
+  const bring = (lbl, test) => { const p = rows.filter(test);
+    s += `<tr><td><em>${esc(lbl)}</em></td><td></td><td>${p.length}</td><td>${esc(p.map(x => x.Vorname + " " + x.Name).join(", "))}</td></tr>`; };
+  bring("Pingpong-Schläger", x => x.Pingpong === "Ja");
+  ["PlayStation", "Xbox", "Switch", "Controller"].forEach(g => bring(g, x => x.Geraete.split(", ").includes(g)));
   $("sum").innerHTML = s + '<tr><td colspan="4" style="color:#888">* = nimmt mit</td></tr>';
 }
 
 function csv() {
   const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const head = ["Datum", "Name", "Vorname", ...ACTIVITIES, "Unterschrieben"];
+  const head = ["Datum", "Name", "Vorname", "Pingpong-Schläger", "Geräte", ...ACTIVITIES, "Unterschrieben"];
   const lines = [head.map(q).join(";")];
   sorted().forEach(x => lines.push([
-    fmt(x.Datum), x.Name, x.Vorname,
+    fmt(x.Datum), x.Name, x.Vorname, x.Pingpong, x.Geraete,
     ...ACTIVITIES.map(a => x[a] === "dabei+mitnehmen" ? "Dabei + nimmt mit" : x[a] === "dabei" ? "Dabei" : ""),
     x.Unterschrift ? "Ja" : "Nein"
   ].map(q).join(";")));
