@@ -11,11 +11,20 @@
   .tabs button { background: #fff; color: #2f6b3a; }
   .tabs button.on { background: #2f6b3a; color: #fff; }
   #video { width: 100%; max-height: 60vh; background: #000; border-radius: 8px; display: block; }
-  #result { margin-top: 12px; padding: 22px 16px; border-radius: 10px; text-align: center; font-size: 1.3rem; display: none; }
-  #result.ok { display: block; background: #2e9a46; color: #fff; }
-  #result.no { display: block; background: #c0392b; color: #fff; }
-  #result.wait { display: block; background: #f0b429; color: #222; }
-  #result b { display: block; font-size: 1.9rem; margin-bottom: 4px; }
+  /* Ergebnis als Vollbild-Popup */
+  #result { position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 24px; cursor: pointer; }
+  #result.ok, #result.no, #result.wait { display: flex; animation: pop .15s ease-out; }
+  #result.ok { background: #2e9a46; color: #fff; }
+  #result.no { background: #c0392b; color: #fff; }
+  #result.wait { background: #f0b429; color: #222; }
+  #result .ico { font-size: 7rem; line-height: 1; }
+  #result .who { font-size: 2rem; font-weight: 700; margin-top: 12px; }
+  #result .big { font-size: 2.6rem; font-weight: 700; margin-top: 6px; }
+  #result .small { font-size: 1.2rem; margin-top: 8px; opacity: .9; }
+  @keyframes pop { from { transform: scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+  #tab-scan h2 { display: none; }
+  #video { max-height: 55vh; object-fit: cover; aspect-ratio: 1; }
   .list input[type=number] { width: 60px; padding: 6px; font: inherit; border: 1px solid #ccc4b5; border-radius: 6px; }
   .list input[type=text] { margin: 0; padding: 6px; }
   .list td { white-space: normal; }
@@ -202,25 +211,32 @@ function tick() {
 
 async function scan(token) {
   busy = true;
-  const r = $("result");
   try {
     const out = await rpc("admin_scan", { p_pw: pw, p_token: token });
-    const who = out.vorname ? `<b>${esc(out.vorname)} ${esc(out.name)}</b>` : "";
+    const who = out.vorname ? `${out.vorname} ${out.name}` : "";
     if (out.ok) {
-      r.className = "ok";
-      r.innerHTML = `${who}✔ 1 Hotdog abgebucht${out.sorten ? " (" + esc(out.sorten) + ")" : ""}<br>Noch ${out.rest} übrig`;
+      popup("ok", "✔", who, `Noch ${out.rest} übrig`, out.sorten);
       navigator.vibrate && navigator.vibrate(120);
     } else if (out.sperre) {
-      r.className = "wait";
-      r.innerHTML = `${who}⏳ Wurde gerade erst abgebucht – nichts abgezogen<br>Nächster Scan in ${out.warten} s möglich (noch ${out.rest} übrig)`;
+      popup("wait", "⏳", who, "Schon abgebucht", `Nichts abgezogen · noch ${out.rest} übrig`);
     } else {
-      r.className = "no";
-      r.innerHTML = `${who}✖ ${esc(out.grund)}${out.erlaubt != null ? "<br>(" + out.erlaubt + " von " + out.erlaubt + " bezogen)" : ""}`;
+      popup("no", "✖", who, out.grund === "Unbekannter QR-Code" ? "Ungültiger Code" : "Keine mehr übrig",
+        out.erlaubt != null ? `Alle ${out.erlaubt} bezogen` : "");
       navigator.vibrate && navigator.vibrate([200, 100, 200]);
     }
-  } catch (e) { r.className = "no"; r.innerHTML = "<b>Fehler</b>" + esc(e.message); }
+  } catch (e) { popup("no", "✖", "Fehler", e.message, ""); }
   setTimeout(() => busy = false, 1500);
 }
+
+// Vollbild-Popup, verschwindet nach 2,5 s oder beim Antippen
+let popTimer;
+function popup(cls, icon, who, big, small) {
+  const r = $("result");
+  r.innerHTML = `<div class="ico">${icon}</div><div class="who">${esc(who)}</div><div class="big">${esc(big)}</div><div class="small">${esc(small)}</div>`;
+  r.className = cls;
+  clearTimeout(popTimer); popTimer = setTimeout(() => r.className = "", 2500);
+}
+$("result").onclick = () => $("result").className = "";
 $("manualBtn").onclick = () => { const t = $("manual").value.trim(); if (t) { scan(t); $("manual").value = ""; } };
 
 // --- Drucken ---
