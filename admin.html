@@ -56,10 +56,11 @@ const label = v => v === "dabei+mitnehmen" ? "Dabei, nimmt mit" : v === "dabei" 
 async function load() {
   const msg = $("msg"); msg.className = "msg";
   try {
-    const res = await fetch(API_URL + "?pw=" + encodeURIComponent($("pw").value));
-    const out = await res.json();
-    if (!out.ok) throw new Error(out.error);
-    rows = out.rows; sessionStorage.setItem("pw", $("pw").value);
+    const data = await rpc("admin_antworten", { p_pw: $("pw").value });
+    rows = data.map(r => Object.assign(
+      { Datum: r.created_at, Name: r.name, Vorname: r.vorname, Unterschrift: r.unterschrift },
+      r.aktivitaeten));
+    sessionStorage.setItem("pw", $("pw").value);
     $("login").style.display = "none"; $("out").style.display = "block"; render();
   } catch (e) { msg.textContent = "Fehler: " + e.message; msg.className = "msg err"; }
 }

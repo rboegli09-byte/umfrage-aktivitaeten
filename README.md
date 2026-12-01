@@ -1,18 +1,20 @@
 # Umfrage Spiele-Aktivitäten
 
+Live: https://rboegli09-byte.github.io/umfrage-aktivitaeten/
+
 - `index.html` – Umfrage (Name, Vorname, 15 Aktivitäten mit «Dabei?» / «Mitnehmen?», Unterschrift)
 - `admin.html` – Admin-Bereich: Liste nach Name/Datum, Übersicht pro Aktivität, Excel-Export (CSV)
-- `apps-script/Code.gs` – Backend (Google Apps Script + Google Sheet), speichert die Antworten
+- `config.js` – Supabase-Verbindung + Aktivitätenliste
 
-## Backend einrichten (einmalig)
+## Backend: Supabase-Projekt `umfrage-aktivitaeten` (eu-central-2, Free)
 
-1. Neues Google Sheet anlegen (sheets.new).
-2. Im Sheet: **Erweiterungen → Apps Script**. Inhalt von `apps-script/Code.gs` einfügen.
-3. Oben `ADMIN_PASSWORD` auf ein eigenes Passwort setzen, speichern.
-4. **Bereitstellen → Neue Bereitstellung → Typ: Web-App**
-   - Ausführen als: **Ich**
-   - Zugriff: **Jeder**
-   - Zugriff erlauben (Google-Konto bestätigen).
-5. Die angezeigte Web-App-URL (`https://script.google.com/macros/s/.../exec`) in `config.js` bei `API_URL` eintragen, committen, pushen.
+- Tabelle `public.antworten` – RLS an, keine Policies (direkt gesperrt).
+- `submit_antwort(...)` – öffentlich, prüft Eingaben, speichert.
+- `admin_antworten(p_pw)` – gibt alle Antworten zurück, nur mit Admin-Passwort.
+- Passwort-Hash in `private.admin_config`. Passwort ändern (Supabase → SQL Editor):
 
-Die Antworten stehen zusätzlich direkt im Google Sheet (Tabellenblatt «Antworten»).
+```sql
+update private.admin_config set pw_hash = extensions.crypt('NEUES_PASSWORT', extensions.gen_salt('bf'));
+```
+
+Achtung: Free-Projekte werden nach ~1 Woche ohne Nutzung pausiert – im Supabase-Dashboard wieder starten.

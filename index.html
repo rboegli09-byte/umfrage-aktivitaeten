@@ -99,27 +99,22 @@ document.getElementById("form").addEventListener("submit", async e => {
   if (!name || !vorname) return show("Bitte Name und Vorname ausfüllen.");
 
   const answers = {};
-  let count = 0, missing = [];
+  let missing = [];
   ACTIVITIES.forEach((a, i) => {
     const d = document.querySelector(`[name=d${i}]:checked`).value === "ja";
     const m = document.querySelector(`[name=m${i}]:checked`);
-    if (d) { count++; if (!m) missing.push(a); }
-    answers[a] = { dabei: d, mitnehmen: d && m ? m.value === "ja" : null };
+    if (!d) return;
+    if (!m) missing.push(a);
+    else answers[a] = m.value === "ja" ? "dabei+mitnehmen" : "dabei";
   });
+  const count = Object.keys(answers).length + missing.length;
   if (count < 1 || count > 2) return show("Bitte bei 1 bis 2 Aktivitäten «Ja» wählen (aktuell: " + count + ").");
   if (missing.length) return show("Bitte angeben, ob du mitnehmen kannst: " + missing.join(", "));
   if (!signed) return show("Bitte unterschreiben.");
-  if (API_URL.startsWith("HIER")) return show("Backend ist noch nicht eingerichtet (API_URL in config.js fehlt).");
 
   const btn = document.getElementById("send"); btn.disabled = true; show("Wird gesendet …", true);
   try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ name, vorname, answers, signature: sigData() })
-    });
-    const out = await res.json();
-    if (!out.ok) throw new Error(out.error || "Unbekannter Fehler");
+    await rpc("submit_antwort", { p_name: name, p_vorname: vorname, p_aktivitaeten: answers, p_unterschrift: sigData() });
     document.getElementById("form").innerHTML = '<div class="card"><h2>Danke, ' + vorname.replace(/</g, "&lt;") + '!</h2><p>Deine Antwort wurde gespeichert.</p></div>';
   } catch (err) {
     show("Senden fehlgeschlagen: " + err.message); btn.disabled = false;
