@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hotdog-Tokens</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tabs button { background: #fff; color: #2f6b3a; }
+  .tabs button.on { background: #2f6b3a; color: #fff; }
+  #video { width: 100%; max-height: 60vh; background: #000; border-radius: 8px; display: block; }
+  #result { margin-top: 12px; padding: 22px 16px; border-radius: 10px; text-align: center; font-size: 1.3rem; display: none; }
+  #result.ok { display: block; background: #2e9a46; color: #fff; }
+  #result.no { display: block; background: #c0392b; color: #fff; }
+  #result b { display: block; font-size: 1.9rem; margin-bottom: 4px; }
+  .list input[type=number] { width: 60px; padding: 6px; font: inherit; border: 1px solid #ccc4b5; border-radius: 6px; }
+  .list input[type=text] { margin: 0; padding: 6px; }
+  .list td { white-space: normal; }
+  .rest0 { color: #c0392b; font-weight: 700; }
+  .x { background: #fff; color: #c0392b; border-color: #c0392b; padding: 4px 10px; }
+  #print { display: none; }
+
+  @media print {
+    @page { size: A4; margin: 10mm; }
+    body { background: #fff; }
+    main, footer { display: none !important; }
+    #print { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 0; }
+    .qcard { border: 1px dashed #999; padding: 6mm 4mm; text-align: center; break-inside: avoid; height: 68mm; }
+    .qcard svg { width: 38mm; height: 38mm; }
+    .qcard .n { font-size: 13pt; font-weight: 700; margin-top: 2mm; }
+    .qcard .h { font-size: 11pt; }
+    .qcard .s { font-size: 9.5pt; color: #444; }
+  }
+</style>
+</head>
+<body>
+<main class="wide">
+  <h1>Hotdog-Tokens</h1>
+  <p class="sub"><a href="admin.html">← Umfrage-Admin</a></p>
+
+  <div class="card" id="login">
+    <h2>Anmelden</h2>
+    <label class="field">Admin-Passwort <input type="password" id="pw"></label>
+    <button id="go">Anmelden</button>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div id="app" style="display:none">
+    <div class="tabs">
+      <button data-tab="scan" class="on">QR scannen</button>
+      <button data-tab="list">Liste &amp; Hotdogs eintragen</button>
+      <button id="printBtn">QR-Codes drucken</button>
+    </div>
+
+    <!-- Scanner -->
+    <div class="card tab" id="tab-scan">
+      <h2>QR-Code scannen</h2>
+      <video id="video" playsinline muted></video>
+      <div class="row">
+        <button id="camBtn">Kamera starten</button>
+        <span class="hint" style="margin:0">Jeder Scan bucht 1 Hotdog ab.</span>
+      </div>
+      <div id="result"></div>
+      <div class="row">
+        <input type="text" id="manual" placeholder="Code von Hand eingeben, z. B. HD-…" style="max-width:280px;margin:0">
+        <button class="ghost" id="manualBtn">Abbuchen</button>
+      </div>
+    </div>
+
+    <!-- Liste -->
+    <div class="card tab" id="tab-list" style="display:none">
+      <h2>Liste <span id="stats" class="hint"></span></h2>
+      <div class="row" style="margin-top:0">
+        <input type="text" id="search" placeholder="Suchen …" style="max-width:220px;margin:0">
+        <span>Allen</span><input type="number" id="allN" min="0" max="99" value="1" style="width:60px;padding:6px">
+        <span>Hotdogs</span>
+        <input type="text" id="allS" placeholder="Sorte(n), optional" style="max-width:200px;margin:0">
+        <button class="ghost" id="allBtn">für alle setzen</button>
+      </div>
+      <div class="scroll" style="margin-top:12px"><table class="data list" id="tbl"></table></div>
+      <div class="row">
+        <input type="text" id="nV" placeholder="Vorname" style="max-width:160px;margin:0">
+        <input type="text" id="nN" placeholder="Name" style="max-width:160px;margin:0">
+        <button class="ghost" id="addBtn">Person hinzufügen</button>
+      </div>
+      <p class="hint" style="margin-top:12px">Änderungen werden sofort gespeichert. «Bezogen» kann zur Korrektur angepasst werden.</p>
+    </div>
+  </div>
+</main>
+<div id="print"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let people = [], pw = "";
+
+async function load() {
+  people = await rpc("admin_teilnehmer", { p_pw: pw });
+  renderList();
+}
+
+async function login() {
+  pw = $("pw").value;
+  try {
+    await load();
+    sessionStorage.setItem("pw", pw);
+    $("login").style.display = "none"; $("app").style.display = "block";
+  } catch (e) { $("msg").textContent = "Fehler: " + e.message; $("msg").className = "msg err"; }
+}
+$("go").onclick = login;
+$("pw").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+if (sessionStorage.getItem("pw")) { $("pw").value = sessionStorage.getItem("pw"); login(); }
+
+// --- Tabs ---
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".tab").forEach(t => t.style.display = t.id === "tab-" + b.dataset.tab ? "" : "none");
+  if (b.dataset.tab === "list") load();
+});
+
+// --- Liste ---
+function renderList() {
+  const q = $("search").value.trim().toLowerCase();
+  const total = people.reduce((s, p) => s + p.erlaubt, 0), used = people.reduce((s, p) => s + p.bezogen, 0);
+  $("stats").textContent = `· ${people.length} Personen · ${used} von ${total} Hotdogs bezogen`;
+  let h = "<tr><th>Vorname</th><th>Name</th><th>Hotdogs</th><th>Welche</th><th>Bezogen</th><th>Übrig</th><th></th></tr>";
+  people.filter(p => !q || (p.vorname + " " + p.name).toLowerCase().includes(q)).forEach(p => {
+    const rest = p.erlaubt - p.bezogen;
+    h += `<tr data-id="${p.id}"><td>${esc(p.vorname)}</td><td>${esc(p.name)}</td>
+      <td><input type="number" min="0" max="99" data-f="erlaubt" value="${p.erlaubt}"></td>
+      <td><input type="text" data-f="sorten" value="${esc(p.sorten)}" placeholder="z. B. Classic"></td>
+      <td><input type="number" min="0" max="99" data-f="bezogen" value="${p.bezogen}"></td>
+      <td class="${rest <= 0 ? "rest0" : ""}">${rest}</td>
+      <td><button class="x" data-del>✕</button></td></tr>`;
+  });
+  $("tbl").innerHTML = h;
+}
+$("search").oninput = renderList;
+
+async function save(p) {
+  await rpc("admin_teilnehmer_speichern", { p_pw: pw, p_id: p.id, p_erlaubt: p.erlaubt, p_bezogen: p.bezogen, p_sorten: p.sorten });
+}
+$("tbl").addEventListener("change", async e => {
+  const tr = e.target.closest("tr"), f = e.target.dataset.f; if (!tr || !f) return;
+  const p = people.find(x => x.id == tr.dataset.id);
+  p[f] = f === "sorten" ? e.target.value.trim() : Math.max(0, Math.min(99, parseInt(e.target.value) || 0));
+  try { await save(p); renderList(); } catch (err) { alert("Speichern fehlgeschlagen: " + err.message); load(); }
+});
+$("tbl").addEventListener("click", async e => {
+  if (!e.target.hasAttribute("data-del")) return;
+  const p = people.find(x => x.id == e.target.closest("tr").dataset.id);
+  if (!confirm(`${p.vorname} ${p.name} wirklich löschen? Der QR-Code wird ungültig.`)) return;
+  await rpc("admin_teilnehmer_loeschen", { p_pw: pw, p_id: p.id }); load();
+});
+$("allBtn").onclick = async () => {
+  const n = Math.max(0, Math.min(99, parseInt($("allN").value) || 0)), s = $("allS").value.trim();
+  if (!confirm(`Allen ${people.length} Personen ${n} Hotdog(s)${s ? " (" + s + ")" : ""} geben?`)) return;
+  $("allBtn").disabled = true;
+  try { for (const p of people) { p.erlaubt = n; if (s) p.sorten = s; await save(p); } }
+  catch (err) { alert("Fehler: " + err.message); }
+  $("allBtn").disabled = false; load();
+};
+$("addBtn").onclick = async () => {
+  const v = $("nV").value.trim(), n = $("nN").value.trim();
+  if (!v || !n) return alert("Vorname und Name eingeben.");
+  await rpc("admin_teilnehmer_neu", { p_pw: pw, p_vorname: v, p_name: n });
+  $("nV").value = $("nN").value = ""; load();
+};
+
+// --- Scanner ---
+const video = $("video"), cv = document.createElement("canvas"), cx = cv.getContext("2d", { willReadFrequently: true });
+let stream = null, busy = false, lastCode = "", lastTime = 0;
+
+$("camBtn").onclick = async () => {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; $("camBtn").textContent = "Kamera starten"; return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    video.srcObject = stream; await video.play();
+    $("camBtn").textContent = "Kamera stoppen"; requestAnimationFrame(tick);
+  } catch (e) { alert("Kamera nicht verfügbar: " + e.message); }
+};
+
+function tick() {
+  if (!stream) return;
+  if (video.readyState >= 2 && !busy) {
+    cv.width = video.videoWidth; cv.height = video.videoHeight;
+    cx.drawImage(video, 0, 0);
+    const code = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: "dontInvert" });
+    // gleichen Code nicht doppelt abbuchen (4 s Sperre)
+    if (code && code.data && !(code.data === lastCode && Date.now() - lastTime < 4000)) {
+      lastCode = code.data; lastTime = Date.now(); scan(code.data);
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+async function scan(token) {
+  busy = true;
+  const r = $("result");
+  try {
+    const out = await rpc("admin_scan", { p_pw: pw, p_token: token });
+    const who = out.vorname ? `<b>${esc(out.vorname)} ${esc(out.name)}</b>` : "";
+    if (out.ok) {
+      r.className = "ok";
+      r.innerHTML = `${who}✔ 1 Hotdog abgebucht${out.sorten ? " (" + esc(out.sorten) + ")" : ""}<br>Noch ${out.rest} übrig`;
+      navigator.vibrate && navigator.vibrate(120);
+    } else {
+      r.className = "no";
+      r.innerHTML = `${who}✖ ${esc(out.grund)}${out.erlaubt != null ? "<br>(" + out.erlaubt + " von " + out.erlaubt + " bezogen)" : ""}`;
+      navigator.vibrate && navigator.vibrate([200, 100, 200]);
+    }
+  } catch (e) { r.className = "no"; r.innerHTML = "<b>Fehler</b>" + esc(e.message); }
+  setTimeout(() => busy = false, 1500);
+}
+$("manualBtn").onclick = () => { const t = $("manual").value.trim(); if (t) { scan(t); $("manual").value = ""; } };
+
+// --- Drucken ---
+$("printBtn").onclick = async () => {
+  await load();
+  $("print").innerHTML = people.map(p => {
+    const qr = qrcode(0, "M"); qr.addData(p.token); qr.make();
+    return `<div class="qcard">${qr.createSvgTag({ scalable: true, margin: 2 })}
+      <div class="n">${esc(p.vorname)} ${esc(p.name)}</div>
+      <div class="h">${p.erlaubt} Hotdog${p.erlaubt === 1 ? "" : "s"}</div>
+      <div class="s">${esc(p.sorten)}</div></div>`;
+  }).join("");
+  window.print();
+};
+</script>
+</body>
+</html>
