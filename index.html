@@ -69,6 +69,7 @@ const cv = document.getElementById("sig"), ctx = cv.getContext("2d");
 let drawing = false, signed = false;
 function resize() {
   const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (!r.width || !r.height) return; // Seite (noch) nicht sichtbar
   const img = signed ? cv.toDataURL() : null;
   cv.width = r.width * dpr; cv.height = r.height * dpr;
   ctx.scale(dpr, dpr); ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.strokeStyle = "#111";
@@ -76,7 +77,7 @@ function resize() {
 }
 resize(); window.addEventListener("resize", resize);
 const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-cv.addEventListener("pointerdown", e => { drawing = true; cv.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...pos(e)); });
+cv.addEventListener("pointerdown", e => { if (cv.width < 10 || Math.abs(cv.width - cv.getBoundingClientRect().width * (window.devicePixelRatio || 1)) > 2) resize(); drawing = true; cv.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...pos(e)); });
 cv.addEventListener("pointermove", e => { if (!drawing) return; ctx.lineTo(...pos(e)); ctx.stroke(); signed = true; });
 cv.addEventListener("pointerup", () => drawing = false);
 document.getElementById("clear").onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); signed = false; };
