@@ -138,7 +138,7 @@ function renderList() {
   const q = $("search").value.trim().toLowerCase();
   const total = people.reduce((s, p) => s + p.erlaubt, 0), used = people.reduce((s, p) => s + p.bezogen, 0);
   $("stats").textContent = `· ${people.length} Personen · ${used} von ${total} Hotdogs bezogen`;
-  let h = "<tr><th>Vorname</th><th>Name</th><th>Hotdogs</th><th>Welche</th><th>Bezogen</th><th>Übrig</th><th></th></tr>";
+  let h = "<tr><th>Vorname</th><th>Name</th><th>Hotdogs</th><th>Welche</th><th>Bezogen</th><th>Übrig</th><th>E-Mail</th><th></th></tr>";
   people.filter(p => !q || (p.vorname + " " + p.name).toLowerCase().includes(q)).forEach(p => {
     const rest = p.erlaubt - p.bezogen;
     h += `<tr data-id="${p.id}"><td>${esc(p.vorname)}</td><td>${esc(p.name)}</td>
@@ -146,6 +146,7 @@ function renderList() {
       <td><input type="text" data-f="sorten" value="${esc(p.sorten)}" placeholder="z. B. Classic"></td>
       <td><input type="number" min="0" max="99" data-f="bezogen" value="${p.bezogen}"></td>
       <td class="${rest <= 0 ? "rest0" : ""}">${rest}</td>
+      <td><input type="text" data-f="email" value="${esc(p.email)}" placeholder="–" style="min-width:200px"></td>
       <td><button class="x" data-del>✕</button></td></tr>`;
   });
   $("tbl").innerHTML = h;
@@ -158,6 +159,11 @@ async function save(p) {
 $("tbl").addEventListener("change", async e => {
   const tr = e.target.closest("tr"), f = e.target.dataset.f; if (!tr || !f) return;
   const p = people.find(x => x.id == tr.dataset.id);
+  if (f === "email") {
+    try { await rpc("admin_teilnehmer_email", { p_pw: pw, p_id: p.id, p_email: e.target.value }); p.email = e.target.value.trim().toLowerCase(); }
+    catch (err) { alert("Ungültige E-Mail: " + err.message); e.target.value = p.email; }
+    return;
+  }
   p[f] = f === "sorten" ? e.target.value.trim() : Math.max(0, Math.min(99, parseInt(e.target.value) || 0));
   try { await save(p); renderList(); } catch (err) { alert("Speichern fehlgeschlagen: " + err.message); load(); }
 });
