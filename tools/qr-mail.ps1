@@ -33,7 +33,8 @@ function Rpc($fn, $body) {
     -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
 }
 
-$leute = @(Rpc 'admin_teilnehmer' @{ p_pw = $pw })
+# PS 5.1 liefert ein JSON-Array als ein Objekt -> einzeln auspacken
+$leute = @(Rpc 'admin_teilnehmer' @{ p_pw = $pw } | ForEach-Object { $_ })
 if ($Nur) { $leute = @($leute | Where-Object { $Nur -contains "$($_.vorname) $($_.name)" }) }
 Write-Host "$($leute.Count) Personen geladen."
 
@@ -46,13 +47,27 @@ if (-not $acc) {
 
 # ---------------- Adressen suchen ----------------
 if ($Modus -eq 'Adressen') {
+  # Umlaute so schreiben wie in Mailadressen (ö -> oe, é -> e ...)
+  function Ascii($t) {
+    $t = $t -creplace 'ä', 'ae' -creplace 'ö', 'oe' -creplace 'ü', 'ue' -creplace 'Ä', 'Ae' -creplace 'Ö', 'Oe' -creplace 'Ü', 'Ue'
+    return ($t.Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '')
+  }
   $ergebnis = foreach ($p in $leute) {
+    if ($p.email) { [pscustomobject]@{ Name = "$($p.vorname) $($p.name)"; EMail = $p.email }; continue }
     $mail = ''
-    foreach ($q in @("$($p.vorname) $($p.name)", "$($p.name) $($p.vorname)")) {
+    $v = Ascii $p.vorname; $n = Ascii $p.name
+    $v1 = ($v -split ' ')[0]; $n2 = ($n -split ' ')[0]
+    $versuche = @("$($p.vorname) $($p.name)", "$($p.name) $($p.vorname)", "$v $n", "$n $v")
+    foreach ($dom in 'libs.swiss', 'libs.ch') {
+      $versuche += "$v1.$($n -replace ' ', '')@$dom", "$v1.$n2@$dom", "$v1.$($n -replace ' ', '-')@$dom"
+    }
+    $versuche = $versuche | Select-Object -Unique
+    foreach ($q in $versuche) {
       $r = $ns.CreateRecipient($q)
       if ($r.Resolve()) {
         $ex = $r.AddressEntry.GetExchangeUser()
-        $mail = if ($ex) { $ex.PrimarySmtpAddress } else { $r.Address }
+        # erratene Adressen nur nehmen, wenn sie im Adressbuch als echte Person existieren
+        $mail = if ($ex) { $ex.PrimarySmtpAddress } elseif ($q -notlike '*@*') { $r.Address } else { '' }
         if ($mail -notmatch '@') { $mail = '' } else { break }
       }
     }
