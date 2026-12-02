@@ -116,13 +116,14 @@ foreach ($p in $leute) {
   [void][System.__ComObject].InvokeMember('SendUsingAccount', [Reflection.BindingFlags]::SetProperty, $null, $m, $acc)
   if ($m.SendUsingAccount.SmtpAddress -ne $acc.SmtpAddress) { throw "Absenderkonto liess sich nicht auf $Konto setzen – nichts gesendet." }
   $m.To = $p.email
-  $m.Subject = 'Dein Hotdog-QR-Code'
+  $m.Subject = 'Dein Hotdog-QR-Code für das Weihnachtsessen am 09.12.2026'
   $att = $m.Attachments.Add((Join-Path $tmp "$($p.token).png"), 1, 0, 'Hotdog-QR.png')
   $att.PropertyAccessor.SetProperty($PR_CID, 'hotdogqr')
   $m.HTMLBody = @"
 <div style="font-family:Calibri,Arial,sans-serif;font-size:15px;color:#222">
 <p>Hallo $(& $enc $p.vorname)</p>
-<p>Hier ist dein persönlicher QR-Code für <b>$text</b>$sorte.<br>
+<p>Hier ist dein persönlicher QR-Code für die Hotdogs am <b>Weihnachtsessen vom 09.12.2026</b>.<br>
+Er gilt für <b>$text</b>$sorte.<br>
 Zeig ihn beim Hotdog-Stand vor (am Handy oder ausgedruckt). Jeder Scan zählt 1 Hotdog.</p>
 <p><img src="cid:hotdogqr" width="220" height="220" alt="QR-Code"></p>
 <p style="color:#777;font-size:13px">Bitte nicht weitergeben – der Code gilt nur für dich.</p>
