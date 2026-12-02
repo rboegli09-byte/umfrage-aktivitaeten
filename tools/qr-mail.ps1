@@ -15,14 +15,17 @@
 param(
   [ValidateSet('Adressen', 'Test', 'Entwuerfe', 'Senden')][string]$Modus = 'Entwuerfe',
   [string[]]$Nur,
-  [string]$Konto = 'remo.boegli@libs.swiss'
+  [string]$Konto = 'remo.boegli@libs.swiss',
+  [string]$Passwort
 )
 $ErrorActionPreference = 'Stop'
 $SUPA = 'https://bducligzredygagssvwq.supabase.co'
 $KEY  = 'sb_publishable_IEmWNrEtRw65kVFgzlqFUg__AsVmi8-'
 
-$sec = Read-Host 'Admin-Passwort' -AsSecureString
-$pw  = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
+if ($Passwort) { $pw = $Passwort } else {
+  $sec = Read-Host 'Admin-Passwort' -AsSecureString
+  $pw  = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
+}
 
 function Rpc($fn, $body) {
   $json = $body | ConvertTo-Json -Compress
