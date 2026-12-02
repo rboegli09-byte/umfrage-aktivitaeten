@@ -11,6 +11,8 @@ async function rpc(fn, body) {
   });
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
+  if (res.status === 401) throw new Error("Falsches Passwort (nach 5 Fehlversuchen 15 Minuten gesperrt)");
+  if (res.status === 429) throw new Error("Zu viele Fehlversuche – Login 15 Minuten gesperrt");
   if (!res.ok) throw new Error((data && data.message) || "Serverfehler " + res.status);
   return data;
 }

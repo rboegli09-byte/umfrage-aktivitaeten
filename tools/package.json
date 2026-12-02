@@ -1,7 +1,0 @@
-{
-  "name": "hotdog-qr-tools",
-  "private": true,
-  "dependencies": {
-    "qrcode": "^1.5.4"
-  }
-}
