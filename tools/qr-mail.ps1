@@ -125,7 +125,7 @@ foreach ($p in $leute) {
   $m.HTMLBody = @"
 <div style="font-family:Calibri,Arial,sans-serif;font-size:15px;color:#222">
 <p>Hallo $(& $enc $p.vorname)</p>
-<p>Hier ist dein persönlicher QR-Code für die Hotdogs am <b>Weihnachtsessen vom 09.12.2026</b>.<br>
+<p>Hier ist dein persönlicher QR-Code für die Hotdogs am <b>Weihnachtsessen vom 09.12.2026</b>. Es beginnt um <b>11:30 Uhr</b>.<br>
 Er gilt für <b>$text</b>$sorte.<br>
 Zeig ihn beim Hotdog-Stand vor (am Handy oder ausgedruckt). Jeder Scan zählt 1 Hotdog.</p>
 <p><img src="cid:hotdogqr" width="220" height="220" alt="QR-Code"></p>
