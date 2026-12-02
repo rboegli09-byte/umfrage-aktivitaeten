@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin – Umfrage</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wide">
+  <h1>Admin – Auswertung</h1>
+  <p class="sub"><a href="index.html">← zur Umfrage</a></p>
+
+  <div class="card" id="login">
+    <h2>Anmelden</h2>
+    <label class="field">Passwort <input type="password" id="pw"></label>
+    <button id="go">Anzeigen</button>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div id="out" style="display:none">
+    <div class="card">
+      <div class="row" style="margin-top:0"><strong id="count"></strong></div>
+    </div>
+    <div class="card">
+      <h2>Alle Antworten</h2>
+      <div class="scroll"><table class="data" id="tbl"></table></div>
+    </div>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+// Platzhalterdaten (keine echten Personen)
+const FAKE = [["Muster","Lena"],["Beispiel","Tom"],["Probst","Nina"],["Keller","Jan"],["Graf","Mia"],["Vogel","Luca"],["Frei","Sara"],["Brunner","Noah"]];
+
+async function login() {
+  const msg = $("msg"); msg.className = "msg";
+  try {
+    const r = await rpc("honeypot_login", { p_pw: $("pw").value });
+    if (!r || !r.ok) { msg.textContent = "Fehler: Falsches Passwort"; msg.className = "msg err"; return; }
+    $("login").style.display = "none"; $("out").style.display = "block";
+    $("count").textContent = FAKE.length + " Antworten";
+    let h = "<tr><th>Datum</th><th>Name</th><th>Vorname</th><th>Aktivität</th></tr>";
+    FAKE.forEach(([n, v], i) => {
+      const a = ACTIVITIES[(i * 3) % ACTIVITIES.length];
+      h += `<tr><td>01.12.2026, 0${8 + (i % 2)}:${10 + i * 4}</td><td>${n}</td><td>${v}</td><td>${a}</td></tr>`;
+    });
+    $("tbl").innerHTML = h;
+  } catch (e) { msg.textContent = "Fehler: " + e.message; msg.className = "msg err"; }
+}
+$("go").onclick = login;
+$("pw").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+</script>
+</body>
+</html>
