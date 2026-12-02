@@ -33,22 +33,25 @@
 <script src="config.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-// Platzhalterdaten (keine echten Personen)
-const FAKE = [["Muster","Lena"],["Beispiel","Tom"],["Probst","Nina"],["Keller","Jan"],["Graf","Mia"],["Vogel","Luca"],["Frei","Sara"],["Brunner","Noah"]];
+
+// Rickroll im Vollbild mit Ton. Startet direkt aus dem Klick heraus,
+// sonst blockieren Browser das automatische Abspielen mit Ton.
+function rickroll() {
+  const d = document.createElement("div");
+  d.style.cssText = "position:fixed;inset:0;background:#000;z-index:9999";
+  d.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&controls=0&loop=1&playlist=dQw4w9WgXcQ&rel=0&modestbranding=1" ' +
+    'style="width:100%;height:100%;border:0" allow="autoplay; fullscreen; encrypted-media"></iframe>';
+  document.body.appendChild(d);
+  const fs = d.requestFullscreen || d.webkitRequestFullscreen;
+  if (fs) fs.call(d).catch(() => {});
+}
 
 async function login() {
   const msg = $("msg"); msg.className = "msg";
   try {
     const r = await rpc("honeypot_login", { p_pw: $("pw").value });
     if (!r || !r.ok) { msg.textContent = "Fehler: Falsches Passwort"; msg.className = "msg err"; return; }
-    $("login").style.display = "none"; $("out").style.display = "block";
-    $("count").textContent = FAKE.length + " Antworten";
-    let h = "<tr><th>Datum</th><th>Name</th><th>Vorname</th><th>Aktivität</th></tr>";
-    FAKE.forEach(([n, v], i) => {
-      const a = ACTIVITIES[(i * 3) % ACTIVITIES.length];
-      h += `<tr><td>01.12.2026, 0${8 + (i % 2)}:${10 + i * 4}</td><td>${n}</td><td>${v}</td><td>${a}</td></tr>`;
-    });
-    $("tbl").innerHTML = h;
+    rickroll();
   } catch (e) { msg.textContent = "Fehler: " + e.message; msg.className = "msg err"; }
 }
 $("go").onclick = login;
