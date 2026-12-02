@@ -17,7 +17,8 @@ param(
   [string[]]$Nur,
   [string]$Konto = 'remo.boegli@libs.swiss',
   [string]$Passwort,
-  [switch]$OhneRueckfrage
+  [switch]$OhneRueckfrage,
+  [string[]]$Ausser   # diese Personen auslassen (z. B. schon bekommen)
 )
 $ErrorActionPreference = 'Stop'
 $SUPA = 'https://bducligzredygagssvwq.supabase.co'
@@ -37,6 +38,7 @@ function Rpc($fn, $body) {
 # PS 5.1 liefert ein JSON-Array als ein Objekt -> einzeln auspacken
 $leute = @(Rpc 'admin_teilnehmer' @{ p_pw = $pw } | ForEach-Object { $_ })
 if ($Nur) { $leute = @($leute | Where-Object { $Nur -contains "$($_.vorname) $($_.name)" }) }
+if ($Ausser) { $leute = @($leute | Where-Object { $Ausser -notcontains "$($_.vorname) $($_.name)" }) }
 Write-Host "$($leute.Count) Personen geladen."
 
 $ol = New-Object -ComObject Outlook.Application
