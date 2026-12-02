@@ -40,7 +40,8 @@ Write-Host "$($leute.Count) Personen geladen."
 
 $ol = New-Object -ComObject Outlook.Application
 $ns = $ol.GetNamespace('MAPI')
-$acc = $ns.Accounts | Where-Object { $_.SmtpAddress -eq $Konto } | Select-Object -First 1
+$acc = $null   # ohne Pipeline holen, sonst ist es kein echtes COM-Objekt
+for ($i = 1; $i -le $ns.Accounts.Count; $i++) { $a = $ns.Accounts.Item($i); if ($a.SmtpAddress -eq $Konto) { $acc = $a } }
 if (-not $acc) {
   throw "Das Konto $Konto ist im klassischen Outlook nicht eingerichtet (Datei > Konto hinzufügen)."
 }
@@ -109,8 +110,11 @@ foreach ($p in $leute) {
   $anz   = [int]$p.erlaubt
   $text  = if ($anz -eq 1) { '1 Hotdog' } else { "$anz Hotdogs" }
   $sorte = if ($p.sorten) { " ($(& $enc $p.sorten))" } else { '' }
-  $m = $ol.CreateItem(0)
-  $m.SendUsingAccount = $acc
+  # Mail direkt im Entwürfe-Ordner des libs-Kontos anlegen und Absenderkonto per InvokeMember setzen
+  # (eine einfache Zuweisung ignoriert PowerShell bei COM still)
+  $m = $acc.DeliveryStore.GetDefaultFolder(16).Items.Add(0)
+  [void][System.__ComObject].InvokeMember('SendUsingAccount', [Reflection.BindingFlags]::SetProperty, $null, $m, $acc)
+  if ($m.SendUsingAccount.SmtpAddress -ne $acc.SmtpAddress) { throw "Absenderkonto liess sich nicht auf $Konto setzen – nichts gesendet." }
   $m.To = $p.email
   $m.Subject = 'Dein Hotdog-QR-Code'
   $att = $m.Attachments.Add((Join-Path $tmp "$($p.token).png"), 1, 0, 'Hotdog-QR.png')
