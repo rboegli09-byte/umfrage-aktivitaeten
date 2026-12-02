@@ -16,7 +16,8 @@ param(
   [ValidateSet('Adressen', 'Test', 'Entwuerfe', 'Senden')][string]$Modus = 'Entwuerfe',
   [string[]]$Nur,
   [string]$Konto = 'remo.boegli@libs.swiss',
-  [string]$Passwort
+  [string]$Passwort,
+  [switch]$OhneRueckfrage
 )
 $ErrorActionPreference = 'Stop'
 $SUPA = 'https://bducligzredygagssvwq.supabase.co'
@@ -92,7 +93,7 @@ if ($Modus -eq 'Test') {
 }
 if (-not $leute.Count) { Write-Host 'Niemand zum Senden.'; return }
 
-if ($Modus -eq 'Senden') {
+if ($Modus -eq 'Senden' -and -not $OhneRueckfrage) {
   $ok = Read-Host "Wirklich $($leute.Count) Mails von $Konto SENDEN? (ja/nein)"
   if ($ok -ne 'ja') { Write-Host 'Abgebrochen.'; return }
 }
