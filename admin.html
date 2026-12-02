@@ -114,16 +114,16 @@ function render() {
 
 function csv() {
   const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const head = ["Datum", "Name", "Vorname", "Aktivität 1", "Nimmt mit 1", "Aktivität 2", "Nimmt mit 2", "Pingpong-Schläger", "Geräte", "Unterschrieben"];
+  // so viele Aktivitäts-Spalten wie die Person mit den meisten Aktivitäten braucht
+  const r = sorted(), max = Math.max(1, ...r.map(x => chosenOf(x).length));
+  const head = ["Datum", "Name", "Vorname"];
+  for (let i = 1; i <= max; i++) head.push("Aktivität " + i, "Nimmt mit " + i);
+  head.push("Pingpong-Schläger", "Geräte", "Unterschrieben");
   const lines = [head.map(q).join(";")];
-  sorted().forEach(x => {
-    const ch = chosenOf(x), c1 = ch[0] || {}, c2 = ch[1] || {};
-    lines.push([
-      fmt(x.Datum), x.Name, x.Vorname,
-      c1.a || "", c1.a ? (c1.mit ? "Ja" : "Nein") : "",
-      c2.a || "", c2.a ? (c2.mit ? "Ja" : "Nein") : "",
-      x.Pingpong, x.Geraete, x.Unterschrift ? "Ja" : "Nein"
-    ].map(q).join(";"));
+  r.forEach(x => {
+    const ch = chosenOf(x), cols = [];
+    for (let i = 0; i < max; i++) { const c = ch[i]; cols.push(c ? c.a : "", c ? (c.mit ? "Ja" : "Nein") : ""); }
+    lines.push([fmt(x.Datum), x.Name, x.Vorname, ...cols, x.Pingpong, x.Geraete, x.Unterschrift ? "Ja" : "Nein"].map(q).join(";"));
   });
   // BOM, damit Excel Umlaute korrekt liest; Semikolon = Schweizer/Deutsches Excel
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });

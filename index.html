@@ -19,8 +19,8 @@
     </div>
 
     <div class="card">
-      <h2>Bei welchen Aktivitäten willst du dabei sein? (1–2 Antworten)</h2>
-      <p class="hint">Wähle bei 1 bis 2 Aktivitäten «Ja» und gib an, ob du das Spiel / Material mitnehmen kannst.</p>
+      <h2>Bei welchen Aktivitäten willst du dabei sein? (mehrere möglich)</h2>
+      <p class="hint">Wähle bei allen Aktivitäten, bei denen du mitmachen willst, «Ja» und gib an, ob du das Spiel / Material mitnehmen kannst.</p>
       <table class="act">
         <thead><tr><th>Aktivität</th><th>Dabei sein?</th><th>Kann ich mitnehmen?</th></tr></thead>
         <tbody id="acts"></tbody>
@@ -125,7 +125,7 @@ document.getElementById("form").addEventListener("submit", async e => {
     else answers[a] = m.value === "ja" ? "dabei+mitnehmen" : "dabei";
   });
   const count = Object.keys(answers).length + missing.length;
-  if (count < 1 || count > 2) return show("Bitte bei 1 bis 2 Aktivitäten «Ja» wählen (aktuell: " + count + ").");
+  if (count < 1) return show("Bitte bei mindestens 1 Aktivität «Ja» wählen.");
   if (missing.length) return show("Bitte angeben, ob du mitnehmen kannst: " + missing.join(", "));
   const pp = document.querySelector("[name=pingpong]:checked");
   if (!pp) return show("Bitte angeben, ob du Pingpong-Schläger mitbringen kannst.");
